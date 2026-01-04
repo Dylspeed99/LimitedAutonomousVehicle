@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html>
+    <head>
+        <meta charset="UTF-8">
+        <title>Occupancy Grid Map</title>
+        <style>
+            body { text-align: center; background: #f0f0f0;}
+            img { width: auto; 
+                height: 90vh; 
+                border: 2px solid #333;
+                cursor: crosshair;}
+            
+            .container{
+                display: flex;
+                justify-content: center;
+                align-items: flex-start;
+                gap: 20px;
+                margin-top: 20px;
+            }
+
+            .data-box, .command-box{
+                background: white;
+                border: 2px solid #333;
+                padding: 10px 20px;
+                border-radius: 8px;
+                max-height: 90vh;
+                overflow-y: auto;
+            }
+
+            .right-column{
+                display: flex;
+                flex-direction: column;
+                max-height: 90vh;
+                gap: 20px;
+            }
+
+        </style>
+    </head>
+    <body>
+        <h1>Live Occupancy Grid Map</h1>
+        <div class="container">
+            <img id="map" src="occupancy_map.png" alt "Occupancy Map">
+            <div class = "right-column">
+                <div class="data-box">
+                    <h3>Live Sensor Data</h2>
+                    <p>Linear Speed: <span id="speed">Loading...</span> Turning Speed: <span id="turn">Loading...</span></p>
+                    <p>Angle Difference: <span id="angle_diff">Loading...</span></p>
+                    <p>Free Cells: <span id="free">Loading...</span></p>
+                    <p>Occupied Cells: <span id="occupied">Loading...</span></p>
+                    <p>Unknown Cells: <span id="unknown">Loading...</span></p>
+                    <h4>Unexplored Cells By Quadrant</h4>
+                    <p>Q1: <span id="q1">Loading...</span> Q2: <span id="q2">Loading...</span> Q3: <span id="q3">Loading...</span> Q4: <span id="q4">Loading...</span></p>
+                    <h4>Quadrant Completion Status</h4>
+                    <p>Q1: <span id="q1complete">Loading...</span> Q2: <span id="q2complete">Loading...</span> Q3: <span id="q3complete">Loading...</span> Q4: <span id="q4complete">Loading...</span> </p>
+                    <h4>Position Data</h4>
+                    <p>Target: <span id="targetCorner">Loading...</span></p>
+                    <p>Target Coords: (<span id="targetCornerX">Loading...</span>, <span id="targetCornerY">Loading...</span>)</p>
+                    <p>Distance to Target: <span id="distance">Loading...</span></p>
+                    <p>Current Position: (<span id="xpos">Loading...</span>, <span id="ypos">Loading...</span>)</p>
+                    <p>Origin: (<span id="originx">Loading...</span>, <span id="originy">Loading...</span>)</p>
+                    <p>Corner 1: (<span id="c1x">Loading...</span>, <span id="c1y">Loading...</span>)</p>
+                    <p>Corner 2: (<span id="c2x">Loading...</span>, <span id="c2y">Loading...</span>)</p>
+                    <p>Corner 3: (<span id="c3x">Loading...</span>, <span id="c3y">Loading...</span>)</p>
+                    <p>Corner 4: (<span id="c4x">Loading...</span>, <span id="c4y">Loading...</span>)</p>
+                    
+                    
+                    
+                </div>
+                <div class="command-box">
+                    <h3>Send Command</h3>
+                    <p>Enter 1-4 to Select a Quadrant to Explore</p>
+                    <input type="text" id="commandInput" placeholder="Enter command here" onkeypress="if(event.key==='Enter') sendCommand()">
+                    <button onclick="sendCommand()">Send</button>
+                    <p>Status: <span id="commandStatus">Idle</span></p>
+                </div>
+            </div>
+        </div>
+        <script>
+                setInterval(() => {
+                    const img = document.getElementById('map');
+                    img.src = 'occupancy_map.png?t=' + new Date().getTime();
+                }, 2000);
+            </script>
+        <script>
+            let originx, originy, resolution, mapWidth, mapHeight;
+
+            async function fetchData(){
+                try {
+                    let response = await fetch('http://10.138.194.207:8080/data'); //replace with ip address
+                    let data = await response.json()
+                    
+                    document.getElementById('speed').textContent = data.speed;
+                    document.getElementById('turn').textContent = data.turn;
+                    document.getElementById('angle_diff').textContent = data.angle_diff;
+                    document.getElementById('free').textContent = data.free;
+                    document.getElementById('occupied').textContent = data.occupied;
+                    document.getElementById('unknown').textContent = data.unknown;
+                    document.getElementById('originx').textContent = data.originx;
+                    document.getElementById('originy').textContent = data.originy;
+                    document.getElementById('q1').textContent = data.q1;
+                    document.getElementById('q2').textContent = data.q2;
+                    document.getElementById('q3').textContent = data.q3;
+                    document.getElementById('q4').textContent = data.q4;
+                    document.getElementById('xpos').textContent = data.xpos;
+                    document.getElementById('ypos').textContent = data.ypos;
+                    document.getElementById('c1x').textContent = data.c1x;
+                    document.getElementById('c1y').textContent = data.c1y;
+                    document.getElementById('c2x').textContent = data.c2x;
+                    document.getElementById('c2y').textContent = data.c2y;
+                    document.getElementById('c3x').textContent = data.c3x;
+                    document.getElementById('c3y').textContent = data.c3y;
+                    document.getElementById('c4x').textContent = data.c4x;
+                    document.getElementById('c4y').textContent = data.c4y;
+                    document.getElementById('targetCorner').textContent = data.targetCorner;
+                    document.getElementById('targetCornerX').textContent = data.targetCornerX;
+                    document.getElementById('targetCornerY').textContent = data.targetCornerY;
+                    document.getElementById('distance').textContent = data.distance;
+                    document.getElementById('q1complete').textContent = data.q1complete;
+                    document.getElementById('q2complete').textContent = data.q2complete;
+                    document.getElementById('q3complete').textContent = data.q3complete;
+                    document.getElementById('q4complete').textContent = data.q4complete;
+                    originx = parseFloat(data.originx);
+                    originy = parseFloat(data.originy);
+                    resolution = parseFloat(data.resolution);
+                    mapWidth = parseFloat(data.width);
+                    mapHeight = parseFloat(data.height);
+
+                }catch (e){
+                    console.error('Error fetching data:', e)
+                }
+
+                document.getElementById('map').addEventListener('click', function(event){
+                if (!mapWidth || !mapHeight || !resolution){
+                    alert("Map metadata not loaded yet.");
+                    return;
+                }
+                const img2 = event.target;
+
+                const rect = img2.getBoundingClientRect();
+                const clickX = event.clientX - rect.left;
+                const clickY = event.clientY - rect.top;
+
+                const normX = clickX / img2.width;
+                const normY = clickY / img2.height;
+
+                const gridX = Math.floor(normX*mapWidth);
+                const gridY = Math.floor((1 - normY) * mapHeight);
+
+                const index = gridY * mapWidth + gridX;
+
+                const worldX = originx + gridX * resolution;
+                const worldY = originy + gridY * resolution;
+                
+                console.log("worldX, worldY:", worldX, worldY)
+                
+                sendCoordinates(worldX, worldY);
+
+                
+            })
+            }
+            setInterval(fetchData, 250)
+
+            async function sendCoordinates(worldX, worldY){
+                fetch('http://10.138.194.207:8080/send_coordinates', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({
+                        x: worldX,
+                        y: worldY
+                    })
+                })
+                .then(response => response.json())
+                .then(data => {
+                    console.log('Coordinates sent:', data);
+                })
+                .catch(error => {
+                    console.error('Error sending coordinates:', error);
+                });
+            }
+
+            async function sendCommand() {
+                const command = document.getElementById('commandInput').value;
+                if (!command) {
+                    alert("Please enter a command!");
+                    return;
+                }
+                try {
+                    let response = await fetch('http://10.138.194.207:8080/send_command', {
+                        method: 'POST',
+                        headers: {'Content-Type': 'application/json'},
+                        body: JSON.stringify({ command: command })
+                    });
+
+                    if (response.ok){
+                        document.getElementById('commandStatus').textContent = "Command sent!";
+                    } else {
+                        document.getElementById('commandStatus').textContent = "Failed to send command.";
+                    }
+                } catch (e) {
+                    console.error('Error sending command:', e);
+                    document.getElementById('commandStatus').textContent = "Error connecting to server.";
+                }
+            }
+        </script>
+    </body>
+</html>
